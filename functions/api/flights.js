@@ -21,6 +21,7 @@ function getTomorrowStr() {
 // ===== Список ежедневных рейсов =====
 const DAILY_FLIGHTS = [
   "NS-418|Сургут|SGC|Noris|00:30",
+  "AS-5910|Красноярск|KJA|ASO Airlines|00:40",
   "UT-478|Сургут|SGC|Utair|01:30",
   "AS-9987|Дубай|DXB|ASO Airlines|02:30",
   "6N-344|Тобольск|RMZ|Severavia|03:05",
@@ -52,7 +53,7 @@ const DAILY_FLIGHTS = [
   "AS-1210|Москва|SVO|ASO Airlines|18:30",
   "AS-3011|Владивосток|VVO|ASO Airlines|19:30",
   "AS-1130|Нижневартовск|NJC|ASO Airlines|20:00",
-  "S7-1074|Москва|DME|S7 Airlines|20:10",
+  "S7-1074|Москва|DME|S7 Airlines|20:50",
   "6N-647|Екатеринбург|HBS|Severavia|20:50",
   "SU-1215|Москва|SVO|Аэрофлот|20:55",
   "AS-1216|Москва|SVO|ASO Airlines|21:00",
@@ -63,7 +64,6 @@ const DAILY_FLIGHTS = [
   "S7-5034|Новосибирск|OVB|S7 Airlines|23:10",
   "AS-9344|Хургада|HRG|ASO Airlines|23:10",
   "UT-358|Москва|VKO|Utair|23:15",
-  "AS-9352|Наманган|NMA|ASO Airlines|23:35",
   "6N-6388|Стамбул|IST|Severavia|23:40",
 ];
 
