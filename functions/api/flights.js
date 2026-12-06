@@ -51,7 +51,6 @@ const DAILY_FLIGHTS = [
   "6N-332|Сочи|AER|Severavia|18:05",
   "AS-9201|Доха|DOH|ASO Airlines|18:15",
   "AS-1210|Москва|SVO|ASO Airlines|18:30",
-  "AS-3011|Владивосток|VVO|ASO Airlines|19:30",
   "AS-1130|Нижневартовск|NJC|ASO Airlines|20:00",
   "S7-1074|Москва|DME|S7 Airlines|20:50",
   "6N-647|Екатеринбург|HBS|Severavia|20:50",
