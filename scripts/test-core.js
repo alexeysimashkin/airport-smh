@@ -1,0 +1,74 @@
+const assert = require('assert');
+const core = require('../lib/core.js');
+const mem = require('../lib/store-memory.js');
+const call = (s, method, path, body, query) => core.route({ method, path, body: body || {}, query: query || {} }, s);
+
+(async () => {
+  // 1. Время: самарское = UTC+4, не зависит от пояса машины
+  const real = Date.now;
+  Date.now = () => Date.parse('2026-12-12T21:30:00Z');          // 01:30 13 декабря по Самаре
+  assert.strictEqual(core.dateStr(core.samaraNow()), '2026-12-13');
+  assert.strictEqual(core.hhmm(core.samaraNow()), '01:30');
+  assert.strictEqual(core.weekday('2026-12-13'), 7);             // воскресенье
+  assert.strictEqual(core.weekday('2026-12-14'), 1);             // понедельник
+
+  // 2. Засев: ежедневные рейсы попали в БД из seed, генерация на 3 дня
+  let s = mem(); await s.init();
+  let r = await call(s, 'GET', '/api/flights');
+  const routines = await s.listRoutines();
+  assert.ok(routines.length >= 44, 'seed routines ' + routines.length);
+  assert.strictEqual(r.body.length, routines.length * 3);
+  assert.ok(r.body.every(f => f.country), 'у всех есть страна');
+  assert.strictEqual(r.body.find(f => f.destination === 'Сухум').country, 'Абхазия');
+
+  // 3. Повторный засев не происходит, даже если удалить все шаблоны
+  for (const x of routines) await call(s, 'DELETE', '/api/routines/' + x.id);
+  assert.strictEqual((await s.listRoutines()).length, 0);
+  await call(s, 'GET', '/api/routines');
+  assert.strictEqual((await s.listRoutines()).length, 0, 'не пересевается');
+
+  // 4. Периодичность: пн/ср/пт, с 14.12 по 16.12 -> на 13..15.12 (сегодня+2) попадут только 14 и 15?  14=пн, 15=вт, 16=ср
+  Date.now = () => Date.parse('2026-12-13T08:00:00Z');            // 13.12 12:00 Самара
+  core.ensureRoutineFlights && (await core.ensureRoutineFlights(s, true));
+  let c = await call(s, 'POST', '/api/routines', { flightNumber: 'TS-1', destination: 'Казань', time: '10:15', days: [1, 3, 5], dateFrom: '2026-12-14', dateTo: '2026-12-16', airline: 'Test' });
+  assert.strictEqual(c.status, 201); assert.strictEqual(c.body.country, 'Россия'); assert.strictEqual(c.body.iataCode, 'KZN');
+  let fl = (await call(s, 'GET', '/api/flights')).body.filter(f => f.flightNumber === 'TS-1');
+  assert.deepStrictEqual(fl.map(f => f.flightDate), ['2026-12-14', '2026-12-16'].filter(d => d <= '2026-12-15'));   // 14 (пн) да, 15 (вт) нет, 16 вне окна генерации
+  // через сутки добавится среда 16.12
+  Date.now = () => Date.parse('2026-12-14T08:00:00Z'); 
+  await core.ensureRoutineFlights(s, true);
+  fl = (await call(s, 'GET', '/api/flights')).body.filter(f => f.flightNumber === 'TS-1');
+  assert.deepStrictEqual(fl.map(f => f.flightDate), ['2026-12-14', '2026-12-16']);
+  assert.strictEqual(fl[0].scheduledDeparture, '2026-12-14T10:15:00');
+
+  // 5. Редактирование шаблона пересоздаёт нетронутые рейсы, тронутые сохраняет
+  await call(s, 'PUT', '/api/flights/' + fl[1].id, { boardingGate: '7' });
+  await call(s, 'PUT', '/api/routines/' + c.body.id, { time: '11:00' });
+  fl = (await call(s, 'GET', '/api/flights')).body.filter(f => f.flightNumber === 'TS-1');
+  assert.strictEqual(fl.find(f => f.flightDate === '2026-12-14').scheduledTime, '11:00');
+  assert.strictEqual(fl.find(f => f.flightDate === '2026-12-16').boardingGate, '7');
+
+  // 6. Валидация
+  assert.strictEqual((await call(s, 'POST', '/api/routines', { flightNumber: 'X', destination: 'Y', time: '10:00', days: [] })).status, 400);
+  assert.strictEqual((await call(s, 'POST', '/api/routines', { flightNumber: 'X', destination: 'Y', time: '10:00', dateFrom: '2026-12-10', dateTo: '2026-12-01' })).status, 400);
+
+  // 7. Статусы: задержка + посадка, автоматический вылет через час
+  Date.now = () => Date.parse('2026-12-14T13:35:00Z');            // 17:35 Самара
+  const mk = (o) => core.decorate({ status: 'scheduled', scheduledDeparture: '2026-12-14T17:00:00', ...o }, 'departure', core.samaraNow());
+  assert.strictEqual(mk({ expectedDeparture: '2026-12-14T17:10:00', boardingEnd: '2026-12-14T17:00:00' }).statusText, 'Задержан до 17:10. Посадка закончена');
+  assert.strictEqual(mk({ checkInStart: '2026-12-14T16:00:00', checkInEnd: '2026-12-14T18:00:00', checkInCounters: '79, 80' }).statusSub, 'Стойки 79, 80');
+  assert.strictEqual(mk({ scheduledDeparture: '2026-12-14T16:00:00' }).statusText, 'Вылетел в 16:00');
+  assert.strictEqual(mk({ status: 'cancelled' }).statusText, 'Отменён');
+  const arr = core.decorate({ status: 'scheduled', scheduledDeparture: '2026-12-14T19:05:00', expectedDeparture: '2026-12-14T19:20:00' }, 'arrival', core.samaraNow());
+  assert.strictEqual(arr.statusText, 'Ожидается в 19:20');
+
+  // 8. Страны
+  const Geo = require('../public/geo.js');
+  assert.strictEqual(Geo.detect('стамбул').country, 'Турция');
+  assert.strictEqual(Geo.detect('Ереван').country, 'Армения');
+  assert.strictEqual(Geo.detect('Неизвестноград'), null);
+  assert.strictEqual(Geo.detect('', 'DXB').country, 'ОАЭ');
+
+  Date.now = real;
+  console.log('Все проверки пройдены ✔  (шаблонов в seed: ' + routines.length + ')');
+})().catch(e => { console.error('ПРОВАЛ:', e); process.exit(1); });
