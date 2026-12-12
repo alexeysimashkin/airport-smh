@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Онлайн-табло — Аэропорт Симашкино (SMH)</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0e1d3c">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+  <div class="pagehead"><div class="crumbs"><a href="/">Главная</a><span class="sep">›</span><span>Рейсы</span><span class="sep">›</span><span style="opacity:.7">Онлайн-табло</span></div></div>
+
+  <main class="sheet arch">
+    <div class="pagebody">
+      <div class="tablo-bar"><div class="dirbox" id="dirbox"></div></div>
+
+      <div class="ctl" id="ctl">
+        <div class="sel" id="dateSel"><button class="sel-btn" id="dateBtn"></button><div class="sel-list" id="dateList"></div></div>
+        <div class="sel hour" id="hourSel"><button class="sel-btn" id="hourBtn"></button><div class="sel-list" id="hourList"></div></div>
+        <div class="clock-d desk-only" id="deskClock"></div>
+        <button class="srch-btn mob-only" id="openSearch" aria-label="Поиск"><i class="fa-solid fa-magnifying-glass"></i></button>
+      </div>
+
+      <div class="searchbar" id="searchbar">
+        <button class="back" id="closeSearch" aria-label="Назад"><i class="fa-solid fa-arrow-left"></i></button>
+        <input id="qMob" type="search" placeholder="Номер рейса или город" autocomplete="off" enterkeyhint="search">
+        <button class="clr" id="clrMob" aria-label="Очистить"><i class="fa-solid fa-xmark"></i></button>
+        <button class="go" id="goMob">Искать</button>
+      </div>
+      <div class="searchfull"><input id="qDesk" type="search" placeholder="Направление, номер рейса или авиакомпания" autocomplete="off"><i class="fa-solid fa-magnifying-glass"></i></div>
+
+      <div class="hours mob-only" id="hours"><div class="hours-in" id="hoursIn"></div></div>
+      <button class="prev-btn" id="prevBtn"><i class="fa-solid fa-chevron-up"></i> Загрузить предыдущие рейсы</button>
+
+      <div class="board-head"><div>Время</div><div>Направление, рейс</div><div class="c-gate-h" style="text-align:right" id="gateHead">Выход</div><div class="c-status">Статус</div><div class="c-bell"></div></div>
+      <div id="board"><div class="spin"></div></div>
+      <div class="pad-bottom"></div>
+    </div>
+  </main>
+  <div class="timebar" data-timebar></div>
+
+  <script src="geo.js"></script>
+  <script src="site.js"></script>
+  <script src="tablo.js"></script>
+</body>
+</html>
