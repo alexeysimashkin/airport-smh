@@ -16,7 +16,8 @@ const call = (s, method, path, body, query) => core.route({ method, path, body: 
   let s = mem(); await s.init();
   let r = await call(s, 'GET', '/api/flights');
   const routines = await s.listRoutines();
-  assert.ok(routines.length >= 44, 'seed routines ' + routines.length);
+  assert.strictEqual(routines.length, 44, 'seed routines ' + routines.length);
+  assert.ok(!routines.some(r => r.destination === 'Баку'), 'Баку не в ежедневных');
   assert.strictEqual(r.body.length, routines.length * 3);
   assert.ok(r.body.every(f => f.country), 'у всех есть страна');
   assert.strictEqual(r.body.find(f => f.destination === 'Сухум').country, 'Абхазия');
@@ -57,10 +58,21 @@ const call = (s, method, path, body, query) => core.route({ method, path, body: 
   const mk = (o) => core.decorate({ status: 'scheduled', scheduledDeparture: '2026-12-14T17:00:00', ...o }, 'departure', core.samaraNow());
   assert.strictEqual(mk({ expectedDeparture: '2026-12-14T17:10:00', boardingEnd: '2026-12-14T17:00:00' }).statusText, 'Задержан до 17:10. Посадка закончена');
   assert.strictEqual(mk({ checkInStart: '2026-12-14T16:00:00', checkInEnd: '2026-12-14T18:00:00', checkInCounters: '79, 80' }).statusSub, 'Стойки 79, 80');
-  assert.strictEqual(mk({ scheduledDeparture: '2026-12-14T16:00:00' }).statusText, 'Вылетел в 16:00');
+  assert.strictEqual(mk({ scheduledDeparture: '2026-12-14T16:00:00' }).statusText, 'По расписанию');   // сам НЕ становится «Вылетел»
+  assert.strictEqual(mk({ scheduledDeparture: '2026-12-13T09:00:00' }).statusText, 'По расписанию');
+  assert.strictEqual(mk({ status: 'departed', scheduledDeparture: '2026-12-14T16:00:00' }).statusText, 'Вылетел в 16:00');
   assert.strictEqual(mk({ status: 'cancelled' }).statusText, 'Отменён');
   const arr = core.decorate({ status: 'scheduled', scheduledDeparture: '2026-12-14T19:05:00', expectedDeparture: '2026-12-14T19:20:00' }, 'arrival', core.samaraNow());
   assert.strictEqual(arr.statusText, 'Ожидается в 19:20');
+  const past = core.decorate({ status: 'scheduled', scheduledDeparture: '2026-12-14T10:00:00' }, 'arrival', core.samaraNow());
+  assert.strictEqual(past.statusText, 'По расписанию');   // прилёт тоже не ставится автоматически
+
+  // 9. Миграция: Баку, уже попавший в БД, удаляется один раз
+  const s2 = mem(); await s2.init();
+  await s2.setSetting('routines_seeded', '1');
+  await s2.insertRoutineIgnore({ id: 'seed-AS-9482', type: 'departure', flightNumber: 'AS-9482', destination: 'Баку', iataCode: 'GYD', country: '', airline: 'ASO', time: '00:40', days: [1,2,3,4,5,6,7], dateFrom: null, dateTo: null, active: true });
+  await call(s2, 'GET', '/api/routines');
+  assert.strictEqual((await s2.listRoutines()).length, 0);
 
   // 8. Страны
   const Geo = require('../public/geo.js');
