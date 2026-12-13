@@ -2,7 +2,6 @@
 -- Приложение делает это само один раз при первом запуске; файл нужен только для ручного запуска.
 INSERT INTO routines (id, type, flight_number, destination, iata_code, airline, flight_time) VALUES
 ('seed-NS-418','departure','NS-418','Сургут','SGC','Noris','00:30'),
-('seed-AS-9482','departure','AS-9482','Баку','GYD','ASO Airlines','00:40'),
 ('seed-AS-5910','departure','AS-5910','Красноярск','KJA','ASO Airlines','00:40'),
 ('seed-UT-478','departure','UT-478','Сургут','SGC','Utair','01:30'),
 ('seed-AS-9987','departure','AS-9987','Дубай','DXB','ASO Airlines','02:30'),
