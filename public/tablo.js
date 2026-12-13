@@ -8,13 +8,14 @@ SMH.init();
   let fromHour = null;                // с какого часа показывать (для выбранной даты)
   let query = '';                     // поисковый запрос
   const data = { departure: [], arrival: [] }, old = {};
+  let animateNext = true;   // плавное появление списка — при открытии и действиях пользователя, но не при автообновлении
 
   $('#deskClock').innerHTML = SMH.clockBlock();
 
   // ----- Вылет / Прилёт -----
   function drawDirbox() {
     $('#dirbox').innerHTML = `<button data-t="departure" class="${type === 'departure' ? 'on' : ''}">${SMH.PLANE}<span>Вылет</span></button><button data-t="arrival" class="${type === 'arrival' ? 'on' : ''}">${SMH.PLANE_LAND}<span>Прилёт</span></button>`;
-    $('#dirbox').querySelectorAll('button').forEach(b => b.onclick = () => { type = b.dataset.t; fromHour = null; drawDirbox(); sync(); load(); });
+    $('#dirbox').querySelectorAll('button').forEach(b => b.onclick = () => { type = b.dataset.t; fromHour = null; animateNext = true; drawDirbox(); sync(); load(); });
     $('#gateHead').textContent = type === 'arrival' ? 'Выдача багажа' : 'Выход';
   }
 
@@ -28,7 +29,7 @@ SMH.init();
     const t = today();
     $('#dateBtn').innerHTML = `${dateLabel(date)} <i class="fa-solid fa-chevron-down"></i>`;
     $('#dateList').innerHTML = [-2, -1, 0, 1, 2].map(d => { const ds = SMH.addDays(t, d); return `<button data-d="${ds}" class="${ds === date ? 'on' : ''}">${dateLabel(ds)}</button>`; }).join('');
-    $('#dateList').querySelectorAll('button').forEach(b => b.onclick = () => { date = b.dataset.d; fromHour = null; closeSels(); sync(); });
+    $('#dateList').querySelectorAll('button').forEach(b => b.onclick = () => { date = b.dataset.d; fromHour = null; animateNext = true; closeSels(); sync(); });
   }
   // ----- Выбор часа (десктоп) -----
   function startHour() { return fromHour !== null ? fromHour : (date === today() ? SMH.now().getUTCHours() : 0); }
@@ -36,7 +37,7 @@ SMH.init();
     const h = startHour();
     $('#hourBtn').innerHTML = `${SMH.p2(h)}:00 <i class="fa-solid fa-chevron-down"></i>`;
     $('#hourList').innerHTML = Array.from({ length: 24 }, (_, i) => `<button data-h="${i}" class="${i === h ? 'on' : ''}">${SMH.p2(i)}:00</button>`).join('');
-    $('#hourList').querySelectorAll('button').forEach(b => b.onclick = () => { fromHour = +b.dataset.h; closeSels(); sync(); window.scrollTo({ top: 0 }); });
+    $('#hourList').querySelectorAll('button').forEach(b => b.onclick = () => { fromHour = +b.dataset.h; animateNext = true; closeSels(); sync(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   }
   function closeSels() { document.querySelectorAll('.sel').forEach(s => s.classList.remove('open')); }
   ['dateSel', 'hourSel'].forEach(id => $('#' + id + ' .sel-btn').onclick = e => { e.stopPropagation(); const s = $('#' + id), o = s.classList.contains('open'); closeSels(); if (!o) s.classList.add('open'); });
@@ -44,7 +45,7 @@ SMH.init();
 
   // ----- Поиск -----
   function setQuery(v, fromMob) {
-    query = v.trim();
+    query = v.trim(); animateNext = true;
     if (fromMob !== true) $('#qMob').value = v; if (fromMob !== false) $('#qDesk').value = v;
     sync();
   }
@@ -79,29 +80,43 @@ SMH.init();
       ? SMH.groupedHTML(list, type, { byDate: !!query })
       : `<div class="empty"><i class="fa-solid fa-plane"></i>${query ? 'По запросу ничего не найдено' : 'Нет рейсов'}</div>`;
     SMH.bindRows(box); SMH.bindBells(box, type, id => data[type].find(f => f.id === id));
+    if (animateNext && list.length) { SMH.enter(box); animateNext = false; }
     updateStrip();
     const u = new URL(location.href); u.searchParams.set('type', type); u.searchParams.delete('search');
     if (date === today()) u.searchParams.delete('date'); else u.searchParams.set('date', date);
     history.replaceState(null, '', u);
   }
-  $('#prevBtn').onclick = () => { fromHour = Math.max(0, startHour() - 3); sync(); };
+  $('#prevBtn').onclick = () => { fromHour = Math.max(0, startHour() - 3); animateNext = true; sync(); };
 
-  // ----- Полоса часов (мобильная): жирный — час вверху экрана, подчёркнуты видимые часы -----
+  // ----- Полоса часов (мобильная): листается свайпом; жирный — час вверху экрана, подчёркнуты видимые часы -----
+  const strip = $('#hoursIn');
+  let touching = false, touchTimer = null, lastCur = -1;
+  strip.innerHTML = Array.from({ length: 24 }, (_, h) => `<span data-h="${h}">${SMH.p2(h)}<small>:00</small></span>`).join('');
+  ['touchstart', 'pointerdown', 'wheel'].forEach(ev => strip.addEventListener(ev, () => { touching = true; clearTimeout(touchTimer); touchTimer = setTimeout(() => { touching = false; }, 2500); }, { passive: true }));
+  strip.addEventListener('click', e => {
+    const s = e.target.closest('span'); if (!s) return;
+    const h = +s.dataset.h;
+    const find = () => [...document.querySelectorAll('#board [data-hour]')].find(el => +el.dataset.hour >= h);
+    let target = find();
+    if (!target && h < startHour()) { fromHour = h; animateNext = true; sync(); target = find(); }
+    if (!target) { const all = document.querySelectorAll('#board [data-hour]'); target = all[all.length - 1]; }
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    touching = false;
+  });
+  function centerOn(h) {
+    const el = strip.children[h]; if (!el) return;
+    strip.scrollTo({ left: el.offsetLeft - (strip.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
+  }
   function updateStrip() {
     const rows = [...document.querySelectorAll('#board .row')];
-    if (!rows.length || query) { $('#hours').classList.add('hidden'); return; }
-    $('#hours').classList.remove('hidden');
-    const vh = window.innerHeight, vis = new Set();
-    rows.forEach(r => { const b = r.getBoundingClientRect(); if (b.bottom > 120 && b.top < vh - 40) vis.add(+r.dataset.hour); });
-    const hrs = [...vis].sort((a, b) => a - b);
-    const cur = hrs.length ? hrs[0] : startHour();
-    const lo = Math.max(0, Math.min(cur - 3, 17)), items = [];
-    for (let h = lo; h < lo + 7; h++) items.push(`<span data-h="${h}" class="${h === cur ? 'cur' : ''} ${vis.has(h) && h !== cur ? 'vis' : ''}">${h}<small>:00</small></span>`);
-    $('#hoursIn').innerHTML = items.join('');
-    $('#hoursIn').querySelectorAll('span').forEach(s => s.onclick = () => {
-      const h = +s.dataset.h, g = document.querySelector(`#board [data-hour="${SMH.p2(h)}"]`);
-      if (g) g.scrollIntoView({ behavior: 'smooth', block: 'start' }); else { fromHour = h; sync(); }
-    });
+    const hide = !rows.length || query;
+    $('#hours').classList.toggle('hidden', !!hide);
+    if (hide) return;
+    const top = $('#stick').getBoundingClientRect().bottom, vh = window.innerHeight, vis = new Set();
+    rows.forEach(r => { const b = r.getBoundingClientRect(); if (b.bottom > top + 10 && b.top < vh - 40) vis.add(+r.dataset.hour); });
+    const hrs = [...vis].sort((a, b) => a - b), cur = hrs.length ? hrs[0] : startHour();
+    [...strip.children].forEach((s, h) => { s.classList.toggle('cur', h === cur); s.classList.toggle('vis', vis.has(h) && h !== cur); });
+    if (cur !== lastCur) { lastCur = cur; if (!touching) centerOn(cur); }
   }
   window.addEventListener('scroll', updateStrip, { passive: true });
 

@@ -1,0 +1,9 @@
+# Cloudflare Pages: браузер всегда проверяет свежесть файлов, чтобы не оставались старые скрипты после обновления
+/*.js
+  Cache-Control: no-cache
+/*.css
+  Cache-Control: no-cache
+/*.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache

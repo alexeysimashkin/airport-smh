@@ -12,6 +12,8 @@ SMH.init();
 
   function render(f) {
     const dep = type === 'departure';
+    const today = SMH.dstr(SMH.now());
+    const backHref = `/tablo?type=${type}` + (f.flightDate && f.flightDate !== today ? `&date=${f.flightDate}` : '');
     const sched = SMH.parse(f.scheduledDeparture), exp = SMH.parse(f.expectedDeparture);
     const moved = exp && sched && exp.getTime() !== sched.getTime();
     const word = dep ? 'вылета' : 'прилёта';
@@ -23,6 +25,7 @@ SMH.init();
 
     root.innerHTML = `
     <section class="fl-hero">
+      <a class="fl-back" href="${backHref}"><i class="fa-solid fa-arrow-left"></i> Вернуться к табло</a>
       <div class="crumbs"><a href="/">Главная</a><span class="sep">›</span><a href="/tablo">Онлайн-табло</a><span class="sep">›</span><span>Рейс ${SMH.esc(f.flightNumber)}</span></div>
       <div class="fl-title">
         <div class="sub">Рейс ${SMH.esc(f.flightNumber)}, выполняет <a href="/tablo?q=${encodeURIComponent(f.airline)}">${SMH.esc(f.airline || '—')} ›</a></div>
@@ -43,9 +46,9 @@ SMH.init();
       <div><div class="k">Ожидаемое время<br>${word}</div><div class="v ${moved ? 'red' : ''}">${SMH.hhmm(exp || sched)}<small>(${SMH.TZ_LABEL})</small></div>${moved ? `<div class="dsub red">${SMH.longDate(f.expectedDeparture.slice(0, 10))}</div>` : ''}</div>
       ${dep ? `
       <div><div class="gatebox"><div class="k">Выход</div><div class="v">${SMH.esc(f.boardingGate || '—')}</div></div></div>
-      <div><div class="k">Терминал</div><div class="v">A</div></div>` : `
+      <div><div class="k">Терминал</div><div class="v">${SMH.TERMINAL}</div></div>` : `
       <div><div class="k">Выдача багажа</div><div class="v">${SMH.esc(f.baggageBelt || '—')}</div></div>
-      <div><div class="k">Терминал</div><div class="v">A</div></div>`}
+      <div><div class="k">Терминал</div><div class="v">${SMH.TERMINAL}</div></div>`}
       ${dep ? `
       <div><div class="k">Начало<br>регистрации</div><div class="v">${SMH.tm(f.checkInStart)}</div>${f.checkInStart ? `<div class="dsub">${SMH.longDate(f.checkInStart.slice(0, 10))}</div>` : ''}</div>
       <div><div class="k">Завершение<br>регистрации</div><div class="v">${SMH.tm(f.checkInEnd)}</div>${f.checkInEnd ? `<div class="dsub">${SMH.longDate(f.checkInEnd.slice(0, 10))}</div>` : ''}</div>
@@ -56,6 +59,7 @@ SMH.init();
     <div class="fl-actions">
       <button class="btn dark" id="followBtn"><i class="fa-regular fa-bell"></i> <span>Получать уведомления</span></button>
       <button class="btn light" id="shareBtn"><i class="fa-solid fa-share-nodes"></i> Поделиться страницей</button>
+      <a class="btn light" href="${backHref}"><i class="fa-solid fa-arrow-left"></i> Вернуться к табло</a>
     </div>
 
     ${dep ? `<div class="fl-info"><h2>Информация о рейсе</h2><div class="timeline">

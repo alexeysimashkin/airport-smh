@@ -14,21 +14,21 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-  <link rel="stylesheet" href="site.css">
+  <link rel="stylesheet" href="site.css?v=20261212b">
 </head>
 <body>
   <section class="hero" id="hero">
     <div class="hero-img"></div>
     <!-- Схематичная сцена: терминал и самолёты. Чтобы использовать свою фотографию — положите файл public/img/hero.jpg — он подставится автоматически -->
     <svg class="scene" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
-      <ellipse cx="90" cy="70" rx="90" ry="22" fill="#fff" opacity=".55"/><ellipse cx="330" cy="40" rx="80" ry="16" fill="#fff" opacity=".5"/>
+      <ellipse class="cloud" cx="90" cy="70" rx="90" ry="22" fill="#fff" opacity=".55"/><ellipse class="cloud" cx="330" cy="40" rx="80" ry="16" fill="#fff" opacity=".5"/>
       <rect x="-3000" y="232" width="6400" height="70" fill="#7d8896"/><rect x="-3000" y="232" width="6400" height="6" fill="#a9b3c0"/>
       <rect x="-3000" y="205" width="6400" height="27" fill="#c9d1db"/>
       <path d="M40 205 C80 150 320 150 360 205Z" fill="#dfe5ec"/><path d="M60 205 C100 165 300 165 340 205Z" fill="#aab6c4"/>
       <rect x="175" y="112" width="50" height="22" rx="6" fill="#cdd5df"/><rect x="190" y="132" width="20" height="40" fill="#b3bdca"/>
       <g fill="#fff"><rect x="60" y="190" width="280" height="4" opacity=".7"/></g>
-      <g transform="translate(40 228)"><path d="M0 14c0-6 10-10 24-10h70c16 0 28 4 28 10s-12 10-28 10H24C10 24 0 20 0 14z" fill="#fff"/><path d="M10 6 0-8h14l16 14z" fill="#2f6fd0"/><path d="M42 20l20 16h12L66 20z" fill="#dfe5ec"/></g>
-      <g transform="translate(250 226)"><path d="M0 14c0-6 10-10 24-10h70c16 0 28 4 28 10s-12 10-28 10H24C10 24 0 20 0 14z" fill="#f4f6f9"/><path d="M10 6 0-8h14l16 14z" fill="#d6262d"/><path d="M42 20l20 16h12L66 20z" fill="#cfd6df"/></g>
+      <g transform="translate(40 228)"><g class="pl1"><path d="M0 14c0-6 10-10 24-10h70c16 0 28 4 28 10s-12 10-28 10H24C10 24 0 20 0 14z" fill="#fff"/><path d="M10 6 0-8h14l16 14z" fill="#2f6fd0"/><path d="M42 20l20 16h12L66 20z" fill="#dfe5ec"/></g></g>
+      <g transform="translate(250 226)"><g class="pl2"><path d="M0 14c0-6 10-10 24-10h70c16 0 28 4 28 10s-12 10-28 10H24C10 24 0 20 0 14z" fill="#f4f6f9"/><path d="M10 6 0-8h14l16 14z" fill="#d6262d"/><path d="M42 20l20 16h12L66 20z" fill="#cfd6df"/></g></g>
     </svg>
   </section>
 
@@ -47,25 +47,25 @@
       <a class="srch-btn" href="/tablo?search=1" aria-label="Поиск рейса"><i class="fa-solid fa-magnifying-glass"></i></a>
     </div>
     <div class="dirs">
-      <button class="on" data-dir="departure">${PLANE}<span>Вылет</span></button>
-      <button data-dir="arrival">${PLANE_LAND}<span>Прилёт</span></button>
+      <button class="on" data-dir="departure"><i class="fa-solid fa-plane-departure"></i><span>Вылет</span></button>
+      <button data-dir="arrival"><i class="fa-solid fa-plane-arrival"></i><span>Прилёт</span></button>
     </div>
-    <div class="board-head"><div>Время</div><div>Направление, рейс</div><div style="text-align:right" id="gateHead">Выход</div></div>
+    <div class="board-head"><div>Время</div><div><span class="m">Направление, рейс</span><span class="d">Направление</span></div><div class="dh">Рейс</div><div class="dh">Авиакомпания</div><div class="dh">Терминал</div><div class="gh" id="gateHead">Выход</div><div class="dh">Статус</div><div class="dh"></div></div>
     <div id="homeBoard"><div class="skel"><div></div><div></div><div></div><div></div></div></div>
     <div class="more"><a href="/tablo" id="toTablo">Перейти в онлайн-табло <i class="fa-solid fa-chevron-right"></i></a></div>
   </main>
 
-  <script src="geo.js"></script>
-  <script src="site.js"></script>
+  <script src="geo.js?v=20261212b"></script>
+  <script src="site.js?v=20261212b"></script>
   <script>
     SMH.init();
     const photo = new Image();
     photo.onload = () => { document.querySelector('.hero-img').style.backgroundImage = 'url(/img/hero.jpg)'; document.querySelector('.hero .scene').style.display = 'none'; };
     photo.src = '/img/hero.jpg';
     document.getElementById('homeClock').innerHTML = SMH.clockBlock();
-    document.querySelectorAll('.dirs button').forEach(b => { const s = b.querySelector('span'); b.innerHTML = (b.dataset.dir === 'arrival' ? SMH.PLANE_LAND : SMH.PLANE) + s.outerHTML; });
 
     let type = 'departure', data = { departure: [], arrival: [] }, old = {};
+    let animateNext = true;
     function render() {
       const list = data[type], n = SMH.now(), today = SMH.dstr(n);
       const from = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), n.getUTCHours()));
@@ -74,6 +74,7 @@
       const box = document.getElementById('homeBoard');
       box.innerHTML = rows.length ? SMH.groupedHTML(rows, type) : `<div class="empty"><i class="fa-solid fa-plane"></i>Ближайших рейсов нет</div>`;
       SMH.bindRows(box); SMH.bindBells(box, type, id => list.find(f => f.id === id));
+      if (animateNext && rows.length) { SMH.enter(box); animateNext = false; }
       document.getElementById('gateHead').textContent = type === 'arrival' ? 'Выдача багажа' : 'Выход';
       document.getElementById('toTablo').href = '/tablo?type=' + type;
     }
@@ -86,7 +87,7 @@
       } catch (e) { console.error(e); }
     }
     document.querySelectorAll('.dirs button').forEach(b => b.onclick = () => {
-      type = b.dataset.dir; document.querySelectorAll('.dirs button').forEach(x => x.classList.toggle('on', x === b)); render(); load();
+      type = b.dataset.dir; animateNext = true; document.querySelectorAll('.dirs button').forEach(x => x.classList.toggle('on', x === b)); render(); load();
     });
     load(); setInterval(load, 30000);
   </script>

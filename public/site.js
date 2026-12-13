@@ -8,6 +8,7 @@
   const TZ = 4;
   SMH.TZ = TZ;
   SMH.TZ_LABEL = 'UTC+' + TZ;
+  SMH.TERMINAL = 'B';   // терминал для всех рейсов
   SMH.now = () => new Date(Date.now() + TZ * 3600000);              // читать только getUTC*
   const p2 = n => String(n).padStart(2, '0');
   SMH.p2 = p2;
@@ -40,14 +41,14 @@
 
   // ---------- Иконки ----------
   const KIND_ICON = {
-    ok: 'fa-regular fa-clock', delay: 'fa-chair', checkin: 'fa-suitcase-rolling', checkin_done: 'fa-suitcase-rolling',
-    boarding: 'fa-person-walking', boarding_done: 'fa-plane-departure', departed: 'fa-plane-departure', cancel: 'fa-ban',
-    suspended: 'fa-circle-pause', feeding: 'fa-utensils', early: 'fa-forward', landed: 'fa-plane-arrival',
+    ok: 'fa-regular fa-clock', delay: 'fa-solid fa-chair', checkin: 'fa-solid fa-suitcase-rolling', checkin_done: 'fa-solid fa-suitcase-rolling',
+    boarding: 'fa-solid fa-person-walking', boarding_done: 'fa-solid fa-plane-departure', departed: 'fa-solid fa-plane-departure', cancel: 'fa-solid fa-ban',
+    suspended: 'fa-solid fa-circle-pause', feeding: 'fa-solid fa-utensils', early: 'fa-solid fa-forward', landed: 'fa-solid fa-plane-arrival',
   };
   SMH.kindIcon = k => KIND_ICON[k] || KIND_ICON.ok;
 
-  const PLANE = '<svg viewBox="0 0 56 28" fill="currentColor" aria-hidden="true"><path d="M2 15c0-2 4-4 9-4h29c8 0 14 2 14 4s-6 4-14 4H11c-5 0-9-2-9-4z"/><path d="M5 11 1 2h8l9 9z"/><path d="M20 18l12 9h7l-6-9z"/><path d="M22 11l11-9h6l-6 9z" opacity=".75"/></svg>';
-  const PLANE_LAND = '<svg viewBox="0 0 56 28" fill="currentColor" aria-hidden="true" style="transform:rotate(9deg)"><path d="M2 15c0-2 4-4 9-4h29c8 0 14 2 14 4s-6 4-14 4H11c-5 0-9-2-9-4z"/><path d="M5 11 1 2h8l9 9z"/><path d="M20 18l12 9h7l-6-9z"/><path d="M22 11l11-9h6l-6 9z" opacity=".75"/></svg>';
+  const PLANE = '<i class="fa-solid fa-plane-departure" aria-hidden="true"></i>';
+  const PLANE_LAND = '<i class="fa-solid fa-plane-arrival" aria-hidden="true"></i>';
   SMH.PLANE = PLANE; SMH.PLANE_LAND = PLANE_LAND;
 
   const LOGO = `<svg viewBox="0 0 128 40" role="img" aria-label="SMH"><path class="l-sw" d="M2 30C10 14 28 6 50 11 32 12 17 19 9 32z"/><path class="l-sw" opacity=".55" d="M14 33C20 23 31 17 45 15 34 19 25 25 20 34z"/><text class="l-txt" x="54" y="31" font-family="Montserrat,Arial,sans-serif" font-size="27" font-weight="800" font-style="italic" letter-spacing="-.5">SMH</text></svg>`;
@@ -105,7 +106,7 @@
     const menu = document.createElement('div');
     menu.className = 'menu';
     menu.innerHTML = `<div class="menu-top"><a class="logo" href="/">${LOGO}</a><button class="menu-close" id="menuClose">Закрыть <i class="fa-solid fa-xmark"></i></button></div>
-      <nav>${menuLinks.map(l => `<a href="${l[0]}">${l[1]}${l[2] ? `<small>${l[2]}</small>` : ''}</a>`).join('')}</nav>
+      <nav>${menuLinks.map((l, i) => `<a style="--k:${i}" href="${l[0]}">${l[1]}${l[2] ? `<small>${l[2]}</small>` : ''}</a>`).join('')}</nav>
       <div class="menu-opts">
         <button id="optTheme"><span><i class="fa-solid fa-moon"></i>&nbsp; Тёмная тема</span><span class="sw"></span></button>
         <button id="optAudio"><span><i class="fa-solid fa-volume-high"></i>&nbsp; Голосовые объявления</span><span class="sw"></span></button>
@@ -203,13 +204,13 @@
       e.stopPropagation(); e.preventDefault();
       const id = b.dataset.bell, f = byId(id);
       const on = await SMH.toggleFollow(type, id, f ? f.statusText : '');
-      root.querySelectorAll(`[data-bell="${CSS.escape(id)}"]`).forEach(x => { x.classList.toggle('on', on); x.innerHTML = `<i class="fa-${on ? 'solid' : 'regular'} fa-bell"></i>`; });
+      root.querySelectorAll(`[data-bell="${CSS.escape(id)}"]`).forEach(x => { x.classList.toggle('on', on); x.innerHTML = `<i class="fa-${on ? 'solid' : 'regular'} fa-bell"></i>`; x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); });
       SMH.toast(on ? 'Вы будете получать уведомления об изменении статуса рейса' : 'Уведомления отключены');
     }));
   };
 
   // ---------- Строка рейса ----------
-  SMH.statusHTML = (f, cls) => `<div class="status ${cls || ''} ${f.statusKind === 'cancel' ? 'cancel' : ''}"><i class="${SMH.kindIcon(f.statusKind)}"></i><div>${SMH.esc(f.statusText)}${f.statusSub ? `<small>${SMH.esc(f.statusSub)}</small>` : ''}</div></div>`;
+  SMH.statusHTML = (f, cls) => `<div class="status ${cls || ''} ${f.statusKind === 'cancel' ? 'cancel' : ''} ${['checkin', 'boarding'].includes(f.statusKind) ? 'live' : ''}"><i class="${SMH.kindIcon(f.statusKind)}"></i><div>${SMH.esc(f.statusText)}${f.statusSub ? `<small>${SMH.esc(f.statusSub)}</small>` : ''}</div></div>`;
 
   SMH.rowHTML = function (f, type) {
     const sched = SMH.parse(f.scheduledDeparture), exp = SMH.parse(f.expectedDeparture);
@@ -217,23 +218,28 @@
     const time = moved ? `<span class="old">${SMH.hhmm(sched)}</span><span class="new">${SMH.hhmm(exp)}</span>` : (f.status === 'cancelled' ? `<span class="old">${SMH.hhmm(sched)}</span>` : SMH.hhmm(sched));
     let gate = '', gateD = '';
     if (type === 'arrival') {
-      const h = f.baggageBelt ? `<div class="belt"><i class="fa-solid fa-suitcase"></i><span>Идёт<br>выдача</span></div>` : '';
-      gate = h; gateD = h;
+      const h = f.baggageBelt ? `<div class="belt"><i class="fa-solid fa-suitcase"></i><span>Лента<br>${SMH.esc(f.baggageBelt)}</span></div>` : '';
+      gate = h; gateD = f.baggageBelt ? `<span class="gate">${SMH.esc(f.baggageBelt)}</span>` : '';
     } else {
       gate = f.boardingGate ? `<div class="gate">${SMH.esc(f.boardingGate)}</div>` : '';
       gateD = f.boardingGate ? `<span class="gate">${SMH.esc(f.boardingGate)}</span>` : '';
     }
+    const city = `${SMH.esc(f.destination)}${f.iataCode ? `<span class="iata">${SMH.esc(f.iataCode)}</span>` : ''}`;
     return `<div class="row" data-id="${SMH.esc(f.id)}" data-hour="${(f.scheduledDeparture || '').slice(11, 13)}" data-href="/flight?id=${encodeURIComponent(f.id)}&type=${type}">
       <div class="c-time">${time}</div>
       <div class="c-main">
-        <div class="city">${SMH.esc(f.destination)}${f.iataCode ? `<span class="iata">${SMH.esc(f.iataCode)}</span>` : ''}</div>
+        <div class="city">${city}</div>
         <div class="fl">${SMH.airlineIcon(f.airline)}<span>${SMH.esc(f.flightNumber)}</span></div>
         ${SMH.statusHTML(f, 'status-m')}
       </div>
       <div class="c-side">${gate}${SMH.bellHTML(type, f)}</div>
-      <div class="c-gate-d">${gateD}</div>
-      <div class="c-status-d">${SMH.statusHTML(f)}</div>
-      <div class="c-bell-d">${SMH.bellHTML(type, f)}</div>
+      <div class="dcell d-dest"><span class="city">${city}</span></div>
+      <div class="dcell d-fn">${SMH.esc(f.flightNumber)}</div>
+      <div class="dcell d-air">${SMH.airlineIcon(f.airline)}<span>${SMH.esc(f.airline || '—')}</span></div>
+      <div class="dcell d-term">${SMH.TERMINAL}</div>
+      <div class="dcell d-gate">${gateD}</div>
+      <div class="dcell d-status">${SMH.statusHTML(f)}</div>
+      <div class="dcell d-bell">${SMH.bellHTML(type, f)}</div>
     </div>`;
   };
 
@@ -253,6 +259,14 @@
       out += SMH.rowHTML(f, type);
     });
     return out;
+  };
+
+  // Плавное появление: нумеруем элементы, CSS задаёт задержку (--i). Вызываем только при действиях пользователя, а не при автообновлении.
+  SMH.enter = (box) => {
+    if (!box || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    box.classList.remove('enter'); void box.offsetWidth;
+    [...box.children].slice(0, 16).forEach((el, i) => el.style.setProperty('--i', i));
+    box.classList.add('enter');
   };
 
   SMH.bindRows = (root) => root.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { location.href = r.dataset.href; }));
