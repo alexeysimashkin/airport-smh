@@ -81,27 +81,37 @@ const call = (s, method, path, body, query) => core.route({ method, path, body: 
   assert.strictEqual(Geo.detect('Неизвестноград'), null);
   assert.strictEqual(Geo.detect('', 'DXB').country, 'ОАЭ');
 
-  // 10. Нагрузка на БД: сутки работы с посетителем, который всё время держит страницу открытой (опрос раз в 3 минуты)
-  Date.now = () => Date.parse('2026-12-14T00:00:00Z');
+  // 10. Нагрузка на БД: сутки, 3 «изолята» Cloudflare, посетители держат страницы открытыми (опрос раз в 3 минуты, у каждого своя фаза)
   const base = mem(); const stamps = [];
   const counted = new Proxy(base, { get(o, k) { const v = o[k]; return typeof v === 'function' && k !== 'init' ? (...a) => { stamps.push(Date.now()); return v.apply(o, a); } : v; } });
-  await counted.init();
+  const iso = [new Proxy(counted, {}), new Proxy(counted, {}), new Proxy(counted, {})];
   const t0 = Date.parse('2026-12-14T00:00:00Z');
-  for (let m = 0; m < 24 * 60; m += 3) {
+  Date.now = () => t0; await counted.init();
+  for (let m = 0; m < 24 * 60; m++) {
     Date.now = () => t0 + m * 60000;
-    for (const p of ['/api/flights', '/api/airport-status', '/api/urgent', '/api/airlines']) await call(counted, 'GET', p);
+    for (let i = 0; i < 3; i++) if ((m + i) % 3 === 0) for (const p of ['/api/flights', '/api/airport-status', '/api/urgent', '/api/airlines']) await call(iso[i], 'GET', p);
   }
-  // база Neon просыпается от запроса и спит только через 5 минут тишины: считаем, сколько минут за сутки она «не спала»
   const awake = new Set(); stamps.forEach(ts => { for (let k = 0; k < 5; k++) awake.add(Math.floor(ts / 60000) + k); });
   const hours = awake.size / 60;
-  console.log(`База бодрствует ~${hours.toFixed(1)} ч в сутки при круглосуточном посетителе → ~${(hours * 30 * 0.25).toFixed(0)} CU-часов в месяц (лимит 100)`);
-  assert.ok(hours * 30 * 0.25 < 70, 'слишком много CU-часов');
+  console.log(`База бодрствует ~${hours.toFixed(1)} ч в сутки (3 сервера, круглосуточно) → ~${(hours * 30 * 0.25).toFixed(0)} CU-часов в месяц (лимит 100)`);
+  assert.ok(hours * 30 * 0.25 < 75, 'слишком много CU-часов');
 
-  // запись админа видна сразу (кэш сбрасывается)
-  Date.now = () => t0 + 600 * 60000;
-  const first = (await call(counted, 'GET', '/api/flights')).body[0];
-  await call(counted, 'PUT', '/api/flights/' + first.id, { status: 'cancelled' });
-  assert.strictEqual((await call(counted, 'GET', '/api/flights')).body.find(f => f.id === first.id).statusText, 'Отменён');
+  // 11. Запись из админки видна сразу на том же сервере
+  Date.now = () => t0 + 600 * 60000 + 7 * 1000;
+  const first = (await call(iso[0], 'GET', '/api/flights')).body[0];
+  await call(iso[0], 'PUT', '/api/flights/' + first.id, { status: 'cancelled' });
+  assert.strictEqual((await call(iso[0], 'GET', '/api/flights')).body.find(f => f.id === first.id).statusText, 'Отменён');
+
+  // 12. С KV-версией другой сервер узнаёт об изменении без ожидания слота; без KV — по слоту
+  let kvVal = '0'; const ver = { get: async () => kvVal, bump: async () => (kvVal = String(Date.now())) };
+  const shared = mem(); await shared.init();
+  const A = new Proxy(shared, {}), Bz = new Proxy(shared, {});
+  Date.now = () => t0 + 100 * 60000;
+  await call(A, 'GET', '/api/flights', null, null); const kvFl = (await core.route({ method: 'GET', path: '/api/flights', query: {}, body: {} }, Bz, { version: ver })).body[0];
+  await core.route({ method: 'PUT', path: '/api/flights/' + kvFl.id, query: {}, body: { status: 'cancelled' } }, A, { version: ver });
+  Date.now = () => t0 + 100 * 60000 + 30000;   // через 30 с (< слота): сервер B должен уже видеть отмену
+  const seen = (await core.route({ method: 'GET', path: '/api/flights', query: {}, body: {} }, Bz, { version: ver })).body.find(f => f.id === kvFl.id).statusText;
+  assert.strictEqual(seen, 'Отменён', 'KV: другой сервер не увидел изменение');
 
   Date.now = real;
   console.log('Все проверки пройдены ✔  (шаблонов в seed: ' + routines.length + ')');
