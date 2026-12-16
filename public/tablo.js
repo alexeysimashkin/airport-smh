@@ -131,5 +131,5 @@ SMH.init();
     } catch (e) { console.error(e); $('#board').innerHTML = '<div class="empty"><i class="fa-solid fa-plane"></i>Не удалось загрузить рейсы</div>'; }
   }
   drawDirbox(); sync(); load();
-  setInterval(load, 30000);
+  SMH.every(load, 180000);
 })();

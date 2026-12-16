@@ -89,7 +89,7 @@
     document.querySelectorAll('.dirs button').forEach(b => b.onclick = () => {
       type = b.dataset.dir; animateNext = true; document.querySelectorAll('.dirs button').forEach(x => x.classList.toggle('on', x === b)); render(); load();
     });
-    load(); setInterval(load, 30000);
+    load(); SMH.every(load, 180000);
   </script>
 </body>
 </html>

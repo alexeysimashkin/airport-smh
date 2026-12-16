@@ -362,7 +362,12 @@
     updateClock();
     setInterval(updateClock, 1000);
     load();
-    setInterval(load, 15000);
+    // раз в 3 минуты и только пока вкладка видна — чтобы не жечь лимит базы данных
+    let pollTimer = setInterval(load, 180000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { clearInterval(pollTimer); pollTimer = null; }
+      else { load(); if (!pollTimer) pollTimer = setInterval(load, 180000); }
+    });
   </script>
 </body>
 </html>

@@ -27,6 +27,15 @@
   SMH.dateWeek = d => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${WD[d.getUTCDay()]}`;
   SMH.esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  // ---------- Опрос сервера: по таймеру (сейчас раз в 3 минуты) и только пока вкладка открыта (экономит базу данных) ----------
+  SMH.every = function (fn, ms) {
+    let timer = null;
+    const start = () => { if (!timer) timer = setInterval(fn, ms); };
+    const stop = () => { clearInterval(timer); timer = null; };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { fn(); start(); } });
+    if (!document.hidden) start();
+  };
+
   // ---------- Данные ----------
   SMH.airlines = [];
   SMH.loadAirlines = async () => { try { SMH.airlines = await (await fetch('/api/airlines')).json(); } catch (e) { SMH.airlines = []; } };

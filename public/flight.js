@@ -94,5 +94,5 @@ SMH.init();
       root.innerHTML = '<div class="empty" style="padding-top:80px"><i class="fa-solid fa-plane"></i>Рейс не найден<br><br><a class="btn dark" href="/tablo" style="display:inline-flex;padding:14px 22px">К онлайн-табло</a></div>';
     }
   }
-  load(); setInterval(load, 30000);
+  load(); SMH.every(load, 180000);
 })();
