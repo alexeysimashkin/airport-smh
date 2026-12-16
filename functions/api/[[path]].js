@@ -12,8 +12,13 @@ const cors = {
 export async function onRequest({ request, env }) {
   if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
   const url = new URL(request.url);
-  const db = neon(env.DATABASE_URL);
-  const store = createSqlStore((sql, params = []) => db(sql, params));
+  // один экземпляр хранилища на воркер: схема БД проверяется один раз, а кэш из core.js живёт между запросами
+  if (!globalThis.__smhStore || globalThis.__smhUrl !== env.DATABASE_URL) {
+    const db = neon(env.DATABASE_URL);
+    globalThis.__smhStore = createSqlStore((sql, params = []) => db(sql, params));
+    globalThis.__smhUrl = env.DATABASE_URL;
+  }
+  const store = globalThis.__smhStore;
   let body = {};
   if (request.method === 'POST' || request.method === 'PUT') {
     try { body = await request.json(); } catch (e) { body = {}; }
