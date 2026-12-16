@@ -81,6 +81,28 @@ const call = (s, method, path, body, query) => core.route({ method, path, body: 
   assert.strictEqual(Geo.detect('Неизвестноград'), null);
   assert.strictEqual(Geo.detect('', 'DXB').country, 'ОАЭ');
 
+  // 10. Нагрузка на БД: сутки работы с посетителем, который всё время держит страницу открытой (опрос раз в 3 минуты)
+  Date.now = () => Date.parse('2026-12-14T00:00:00Z');
+  const base = mem(); const stamps = [];
+  const counted = new Proxy(base, { get(o, k) { const v = o[k]; return typeof v === 'function' && k !== 'init' ? (...a) => { stamps.push(Date.now()); return v.apply(o, a); } : v; } });
+  await counted.init();
+  const t0 = Date.parse('2026-12-14T00:00:00Z');
+  for (let m = 0; m < 24 * 60; m += 3) {
+    Date.now = () => t0 + m * 60000;
+    for (const p of ['/api/flights', '/api/airport-status', '/api/urgent', '/api/airlines']) await call(counted, 'GET', p);
+  }
+  // база Neon просыпается от запроса и спит только через 5 минут тишины: считаем, сколько минут за сутки она «не спала»
+  const awake = new Set(); stamps.forEach(ts => { for (let k = 0; k < 5; k++) awake.add(Math.floor(ts / 60000) + k); });
+  const hours = awake.size / 60;
+  console.log(`База бодрствует ~${hours.toFixed(1)} ч в сутки при круглосуточном посетителе → ~${(hours * 30 * 0.25).toFixed(0)} CU-часов в месяц (лимит 100)`);
+  assert.ok(hours * 30 * 0.25 < 70, 'слишком много CU-часов');
+
+  // запись админа видна сразу (кэш сбрасывается)
+  Date.now = () => t0 + 600 * 60000;
+  const first = (await call(counted, 'GET', '/api/flights')).body[0];
+  await call(counted, 'PUT', '/api/flights/' + first.id, { status: 'cancelled' });
+  assert.strictEqual((await call(counted, 'GET', '/api/flights')).body.find(f => f.id === first.id).statusText, 'Отменён');
+
   Date.now = real;
   console.log('Все проверки пройдены ✔  (шаблонов в seed: ' + routines.length + ')');
 })().catch(e => { console.error('ПРОВАЛ:', e); process.exit(1); });
