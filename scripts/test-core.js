@@ -1,6 +1,6 @@
 const assert = require('assert');
 const core = require('../lib/core.js');
-const mem = require('../lib/store-memory.js');
+const mem = process.env.STORE === 'd1' ? require('./d1-shim.js') : require('../lib/store-memory.js');   // STORE=d1 — проверка D1-хранилища на SQLite
 const call = (s, method, path, body, query) => core.route({ method, path, body: body || {}, query: query || {} }, s);
 
 (async () => {
