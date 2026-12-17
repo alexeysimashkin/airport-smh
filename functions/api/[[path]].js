@@ -37,6 +37,21 @@ export async function onRequest({ request, env }) {
   } : null;
 
   const url = new URL(request.url);
+
+  // Одноразовый перенос данных из Neon в D1: открыть в браузере /api/migrate-from-neon (нужны обе привязки: DB и DATABASE_URL).
+  if (url.pathname === '/api/migrate-from-neon') {
+    const page = (title, body) => new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:system-ui;max-width:560px;margin:40px auto;padding:0 16px;line-height:1.5"><h2>${title}</h2>${body}</body>`, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    if (!useD1 || !env.DATABASE_URL) return page('Перенос невозможен', '<p>Для переноса нужны <b>обе</b> настройки в Cloudflare: привязка D1 с именем <code>DB</code> и переменная <code>DATABASE_URL</code> (старая база Neon).</p>');
+    try {
+      const src = createSqlStore((sql, params = []) => neon(env.DATABASE_URL)(sql, params));
+      const r = await core.migrate(src, globalThis.__smhStore, { force: url.searchParams.get('force') === '1' });
+      if (version) { try { await version.bump(); } catch (e) {} }
+      if (r.skipped) return page('Перенос уже был выполнен', `<p>Дата: ${r.at}. Повторный запуск не нужен. Если очень нужно перенести ещё раз (данные в D1 будут перезаписаны данными из Neon), откройте <code>/api/migrate-from-neon?force=1</code>.</p>`);
+      return page('Перенос выполнен ✅', `<ul><li>Рейсы вылета: <b>${r.flights}</b></li><li>Рейсы прилёта: <b>${r.arrivals}</b></li><li>Авиакомпании (с логотипами): <b>${r.airlines}</b></li><li>Постоянные рейсы: <b>${r.routines}</b>${r.routinesRemoved ? ` (удалено лишних: ${r.routinesRemoved})` : ''}</li><li>Настройки: <b>${r.settings}</b></li></ul><p>Обновите сайт и админку — через пару минут данные появятся у пассажиров. После проверки переменную <code>DATABASE_URL</code> можно оставить как резерв или удалить.</p>`);
+    } catch (e) {
+      return page('Не удалось перенести', `<p>Ошибка: <code>${String(e && e.message || e).replace(/</g, '&lt;')}</code></p><p>Проверьте, что проект Neon не приостановлен и строка <code>DATABASE_URL</code> верная.</p>`);
+    }
+  }
   let body = {};
   if (request.method === 'POST' || request.method === 'PUT') {
     try { body = await request.json(); } catch (e) { body = {}; }
