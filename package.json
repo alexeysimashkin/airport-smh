@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node scripts/dev.js",
-    "test": "node scripts/test-core.js"
+    "test": "node scripts/test-core.js && STORE=d1 node --no-warnings scripts/test-core.js"
   },
   "dependencies": {
     "express": "^4.18.2",
