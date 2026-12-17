@@ -113,6 +113,43 @@ const call = (s, method, path, body, query) => core.route({ method, path, body: 
   const seen = (await core.route({ method: 'GET', path: '/api/flights', query: {}, body: {} }, Bz, { version: ver })).body.find(f => f.id === kvFl.id).statusText;
   assert.strictEqual(seen, 'Отменён', 'KV: другой сервер не увидел изменение');
 
+  // 13. Перенос Neon -> D1 (src — «Neon», dst — D1 на SQLite): рейсы со статусами, логотипы, шаблоны, настройки; Баку не переносится
+  {
+    const D1 = require('./d1-shim.js'); const srcStore = mem(), dst = D1();
+    Date.now = () => Date.parse('2026-12-14T08:00:00Z');
+    await srcStore.init(); await dst.init();
+    // «Neon»: стандартный засев, потом пользователь внёс свои данные
+    await call(srcStore, 'GET', '/api/flights');
+    const manual = (await call(srcStore, 'POST', '/api/flights', { flightNumber: 'MY-1', destination: 'Самара', iataCode: 'KUF', airline: 'MyAir', scheduledDeparture: '2026-12-14T15:00:00', boardingGate: '3' })).body;
+    const gen = (await call(srcStore, 'GET', '/api/flights')).body.find(f => f.routineId);
+    await call(srcStore, 'PUT', '/api/flights/' + gen.id, { status: 'cancelled', boardingGate: '9' });
+    await call(srcStore, 'POST', '/api/airlines', { name: 'MyAir', logo: 'https://example.com/logo.png' });
+    await call(srcStore, 'POST', '/api/airport-status', { status: 'closed' });
+    await call(srcStore, 'POST', '/api/routines', { flightNumber: 'USR-1', destination: 'Казань', time: '09:00', days: [2, 4] });
+    const gone = (await srcStore.listRoutines()).find(r => r.flightNumber === 'UT-478'); await call(srcStore, 'DELETE', '/api/routines/' + gone.id);
+    await srcStore.insertRoutineIgnore({ id: 'seed-AS-9482', type: 'departure', flightNumber: 'AS-9482', destination: 'Баку', iataCode: 'GYD', country: '', airline: 'ASO', time: '00:40', days: [1,2,3,4,5,6,7], dateFrom: null, dateTo: null, active: true });
+    // D1: пользователь уже открыл сайт — рейсы из шаблонов созданы
+    await call(dst, 'GET', '/api/flights');
+    const res = await core.migrate(srcStore, dst);
+    assert.ok(res.flights > 100 && res.airlines === 1 && res.settings === 1, JSON.stringify(res));
+    const got = (await call(dst, 'GET', '/api/flights')).body;
+    assert.strictEqual(got.find(f => f.id === manual.id).boardingGate, '3', 'ручной рейс не перенёсся');
+    assert.strictEqual(got.find(f => f.id === gen.id).statusText, 'Отменён', 'статус не перенёсся');
+    assert.strictEqual(got.find(f => f.id === gen.id).boardingGate, '9');
+    assert.strictEqual((await call(dst, 'GET', '/api/airlines')).body[0].logo, 'https://example.com/logo.png');
+    assert.strictEqual((await call(dst, 'GET', '/api/airport-status')).body.status, 'closed');
+    const rr = await dst.listRoutines();
+    assert.ok(rr.some(r => r.flightNumber === 'USR-1' && r.days.join() === '2,4'), 'пользовательский шаблон не перенёсся');
+    assert.ok(!rr.some(r => r.flightNumber === 'UT-478'), 'удалённый в Neon шаблон остался');
+    assert.ok(!rr.some(r => r.destination === 'Баку') && !got.some(f => f.destination === 'Баку'), 'Баку попал в D1');
+    // повторный запуск не выполняется без force
+    assert.ok((await core.migrate(srcStore, dst)).skipped, 'повторный перенос выполнился');
+    // если в «Neon» пусто — D1 не стирается
+    const emptyD1 = D1(); await emptyD1.init(); await call(emptyD1, 'GET', '/api/flights'); const before = (await emptyD1.listRoutines()).length;
+    await core.migrate(mem(), emptyD1); assert.strictEqual((await emptyD1.listRoutines()).length, before, 'пустой источник стёр шаблоны');
+    console.log('Перенос Neon → D1 проверен:', JSON.stringify(res));
+  }
+
   Date.now = real;
   console.log('Все проверки пройдены ✔  (шаблонов в seed: ' + routines.length + ')');
 })().catch(e => { console.error('ПРОВАЛ:', e); process.exit(1); });
